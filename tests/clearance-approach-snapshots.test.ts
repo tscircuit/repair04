@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import "bun-match-svg"
+import { segmentToBoundsMinDistance } from "@tscircuit/math-utils"
 import { getSvgFromGraphicsObject, type Point } from "graphics-debug"
 import type {
   HighDensityRoute,
@@ -171,10 +172,34 @@ test("snapshot of a clearance search with a blocked terminal approach", async ()
       },
     ],
   }
-  const solver = new FindClearancePathSolver(makePathInput(srj, existingPath))
+  const solver = new FindClearancePathSolver({
+    ...makePathInput(srj, existingPath),
+    preserveBlockedAnchorApproaches: true,
+  })
   solver.solve()
   const output = solver.getOutput()
-  expect(output).toBeNull()
+  expect(output?.slice(0, 2)).toEqual([terminal, approach])
+  expect(output?.at(-1)).toEqual(end)
+  const obstacleBounds = {
+    minX: keepout.center.x - keepout.width / 2,
+    maxX: keepout.center.x + keepout.width / 2,
+    minY: keepout.center.y - keepout.height / 2,
+    maxY: keepout.center.y + keepout.height / 2,
+  }
+  expect(
+    output
+      ?.slice(2)
+      .every(
+        (point, index) =>
+          point.z === 0 &&
+          segmentToBoundsMinDistance(
+            output[index + 1]!,
+            point,
+            obstacleBounds,
+          ) >=
+            traceClearance + traceThickness / 2 - 1e-9,
+      ),
+  ).toBe(true)
 
   const project = projectVisual(
     { minX: -3.85, maxX: 3.85, minY: -1.1, maxY: 1.1 },
@@ -230,10 +255,11 @@ test("snapshot of a clearance search beside a physical board edge", async () => 
   const solver = new FindClearancePathSolver({
     ...makePathInput(regional.srj, existingPath),
     bounds: regional.contextBounds,
+    useExactBoardEdgeClearance: true,
   })
   solver.solve()
   const output = solver.getOutput()
-  expect(output).toBeNull()
+  expect(output).toEqual(existingPath)
 
   const viewport = { minX: -2.55, maxX: 2.55, minY: -5.38, maxY: -4 }
   const project = projectVisual(
@@ -247,6 +273,7 @@ test("snapshot of a clearance search beside a physical board edge", async () => 
   const rightEdge = project({ x: viewport.maxX, y: bounds.minY })
   const limit = project({ x: viewport.minX, y: bounds.minY + edgeClearance })
   const copperGap = start.y - bounds.minY - traceThickness / 2
+  expect(copperGap).toBeGreaterThanOrEqual(edgeClearance)
   const graphics = exampleGraphic(
     "Clearance beside a board edge",
     `Candidate copper gap ${copperGap.toFixed(3)} mm · Required edge clearance ${edgeClearance.toFixed(3)} mm`,
