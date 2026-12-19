@@ -414,13 +414,18 @@ export const mergeRepairRegion = ({
       mergedPoints,
       getRepairSourceSpan(source, cursor, source.route.length - 1),
     )
-    const removedViaKeys = new Set(
-      changes.flatMap(({ mapping }) =>
-        mapping.originalFragment.vias.map((via) => `${via.x},${via.y}`),
-      ),
+    const removedVias = changes.flatMap(
+      ({ mapping }) => mapping.originalFragment.vias,
     )
     const vias = source.vias
-      .filter((via) => !removedViaKeys.has(`${via.x},${via.y}`))
+      .filter(
+        (via) =>
+          !removedVias.some(
+            (removed) =>
+              Math.abs(removed.x - via.x) <= REGION_EPSILON &&
+              Math.abs(removed.y - via.y) <= REGION_EPSILON,
+          ),
+      )
       .map((via) => structuredClone(via))
     for (const { repaired } of changes) {
       for (const via of repaired.vias) {

@@ -101,6 +101,7 @@ export const extractFixedTraceContext = (
           x: token.start.x + (token.end.x - token.start.x) * t,
           y: token.start.y + (token.end.y - token.start.y) * t,
         })
+        if (interval[0] > REGION_EPSILON) finish()
         append({
           ...structuredClone(token),
           start: at(interval[0]),

@@ -21,6 +21,20 @@ export const getSegmentBoundsInterval = (
   end: { x: number; y: number },
   bounds: Bounds,
 ): [number, number] | undefined => {
+  if (
+    ![
+      start.x,
+      start.y,
+      end.x,
+      end.y,
+      bounds.minX,
+      bounds.minY,
+      bounds.maxX,
+      bounds.maxY,
+    ].every(Number.isFinite)
+  ) {
+    return undefined
+  }
   let minT = 0
   let maxT = 1
   for (const [origin, delta, min, max] of [
@@ -99,6 +113,7 @@ export const getRepairSourceSpan = (
   from: number,
   to: number,
 ): RepairRoutePoint[] => {
+  if (route.route.length === 0) return []
   if (route.route.length === 1) return structuredClone(route.route)
   const pointAt = (position: number): RepairRoutePoint => {
     const index = Math.min(Math.floor(position), route.route.length - 2)
@@ -110,7 +125,7 @@ export const getRepairSourceSpan = (
   }
   const points = [pointAt(from)]
   for (
-    let index = Math.floor(from) + 1;
+    let index = Math.floor(from + REGION_EPSILON) + 1;
     index < to - REGION_EPSILON;
     index += 1
   )
